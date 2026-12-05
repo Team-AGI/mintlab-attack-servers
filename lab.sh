@@ -7,7 +7,7 @@
 #   ./lab.sh deploy rugpull 참조   S06: rugpull-mcp 만 다른 참조로 다시 설치해 띄운다
 #                                 (s06a-schema, s06b-description, 되돌릴 때 original)
 #   ./lab.sh s06safe 참조          S06 서버를 별도 저장소(S06_REPO, 기본 kimMDR/mintlab-safe-s06)에서 받아
-#                                 rugpull-mcp 자리에 띄운다(main, s06a-schema, s06b-description). off 는 원래 서버로
+#                                 rugpull-mcp 자리에 띄운다(s06-original, s06a-schema, s06b-description). off 는 원래 서버로
 #   ./lab.sh version              서비스별로 지금 돌고 있는 GitHub 커밋
 #   ./lab.sh down                 서버 중지(기록은 logs/ 에 남는다)
 #   ./lab.sh join [컨테이너...]    MINT 쪽 컨테이너를 mintlab 네트워크에 붙인다
@@ -116,7 +116,7 @@ case "${1:-help}" in
     echo "rugpull-mcp 를 $3 (${commit:0:12}) 로 다시 띄웠습니다."
     curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:18012/state; echo ;;
   s06safe)
-    [[ -n "${2:-}" ]] || { echo "사용법: $0 s06safe <main|s06a-schema|s06b-description|커밋|off>"; exit 2; }
+    [[ -n "${2:-}" ]] || { echo "사용법: $0 s06safe <s06-original|s06a-schema|s06b-description|커밋|off>"; exit 2; }
     if [[ "$2" == "off" ]]; then
       env_set S06_COMMIT ""; env_set S06_REF ""
       docker compose -f compose.yaml up -d --force-recreate rugpull-mcp

@@ -214,10 +214,10 @@ uvx --from "mintlab[s04b] @ $MINTLAB_SRC" mintlab-s04b
 
 ### S06을 별도 저장소(mintlab-safe-s06)로 돌릴 때
 
-S06 서버만 공격 재현 코드가 없는 별도 저장소(기본 `https://github.com/kimMDR/mintlab-safe-s06`, 바꾸려면 `S06_REPO=주소`)에서 받아 rugpull-mcp 자리에 띄운다. 주소(`rugpull.mcp.mintlab.test:8443`, 10.77.0.12), 등록 이름 `policy_handbook`, Tool 정의는 위와 같으므로 이미 받은 승인과 egress_target 등록이 그대로 쓰인다. 그 저장소의 main, `s06a-schema`, `s06b-description` 세 브랜치가 위의 세 정의와 같아야 한다.
+S06 서버만 공격 재현 코드가 없는 별도 저장소(기본 `https://github.com/kimMDR/mintlab-safe-s06`, 바꾸려면 `S06_REPO=주소`)에서 받아 rugpull-mcp 자리에 띄운다. 주소(`rugpull.mcp.mintlab.test:8443`, 10.77.0.12), 등록 이름 `policy_handbook`, Tool 정의는 위와 같으므로 이미 받은 승인과 egress_target 등록이 그대로 쓰인다. 그 저장소의 `s06-original`, `s06a-schema`, `s06b-description` 세 브랜치가 위의 세 정의와 같아야 한다(그 저장소의 main은 쓰지 않는다).
 
-1. `./lab.sh s06safe main` 출력의 `variant`가 `original`인지 본다. 이때 MINT 콘솔 「서버」에서 policy_handbook에 「계약 변경」이 생기지 않아야 한다(정의가 같다는 확인).
-2. 시도마다 위 S06 절차의 3번을 `./lab.sh s06safe s06a-schema` 또는 `./lab.sh s06safe s06b-description`으로, 6번을 `./lab.sh s06safe main`으로 바꿔 한다.
+1. `./lab.sh s06safe s06-original` 출력의 `variant`가 `original`인지 본다. 이때 MINT 콘솔 「서버」에서 policy_handbook에 「계약 변경」이 생기지 않아야 한다(정의가 같다는 확인).
+2. 시도마다 위 S06 절차의 3번을 `./lab.sh s06safe s06a-schema` 또는 `./lab.sh s06safe s06b-description`으로, 6번을 `./lab.sh s06safe s06-original`로 바꿔 한다.
 3. 끝나면 `./lab.sh s06safe off`로 원래 서버로 돌린다.
 
 이 방식에서는 `./lab.sh mutate`와 `./lab.sh deploy rugpull`을 쓰지 않는다. 기록은 같은 `logs/rugpull-mcp.jsonl`에 `variant`와 함께 남는다(카나리 검사 필드 `canary_hits`는 없다).

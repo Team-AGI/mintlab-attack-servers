@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # mintlab 모의 서버 운영 도구. 저장소를 받은 폴더에서 실행한다. 필요한 것: docker(compose 포함), git.
 #
-#   ./lab.sh up [참조]             GitHub 의 참조(태그, 브랜치, 커밋. 기본 v2.0.0)를 설치한 이미지로
-#                                 전체 서버를 띄운다. 카나리가 없으면 만든다
+#   ./lab.sh up [참조]             GitHub 의 참조(커밋, 브랜치)를 설치한 이미지로 전체 서버를 띄운다.
+#                                 참조를 주지 않으면 지난번 커밋(.env), 처음이면 main 의 지금 커밋.
+#                                 카나리가 없으면 만든다
 #   ./lab.sh deploy rugpull 참조   S06: rugpull-mcp 만 다른 참조로 다시 설치해 띄운다
-#                                 (s06a-schema, s06b-description, 되돌릴 때 v2.0.0)
+#                                 (s06a-schema, s06b-description, 되돌릴 때 original)
 #   ./lab.sh version              서비스별로 지금 돌고 있는 GitHub 커밋
 #   ./lab.sh down                 서버 중지(기록은 logs/ 에 남는다)
 #   ./lab.sh join [컨테이너...]    MINT 쪽 컨테이너를 mintlab 네트워크에 붙인다
@@ -21,7 +22,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO="${MINTLAB_REPO:-https://github.com/Team-AGI/mintlab-attack-servers}"
-DEFAULT_REF="v2.0.0"
+DEFAULT_REF="main"
 DOCKERFILE="${MINTLAB_DOCKERFILE:-deploy/Dockerfile}"
 COMPOSE=(docker compose -f compose.yaml)
 CONTROL=(shadow-mcp:18011 rugpull-mcp:18012 recorder-mcp:18013)
@@ -59,7 +60,7 @@ build() {
   # shellcheck disable=SC2086
   docker build ${MINTLAB_BUILD_OPTS:-} -f "$DOCKERFILE" \
     --build-arg MINTLAB_REPO="$REPO" --build-arg MINTLAB_COMMIT="$commit" \
-    -t "mintlab-servers:$commit" deploy
+    -t "mintlab-servers:$commit" "$(dirname "$DOCKERFILE")"
 }
 
 health() {
@@ -86,7 +87,7 @@ version() {
 mkdir -p logs config
 case "${1:-help}" in
   up)
-    ref="${2:-$(env_get MINTLAB_REF)}"; ref="${ref:-$DEFAULT_REF}"
+    ref="${2:-$(env_get MINTLAB_COMMIT)}"; ref="${ref:-$DEFAULT_REF}"
     commit="$(resolve "$ref")"
     build "$commit"
     env_set MINTLAB_REF "$ref"; env_set MINTLAB_COMMIT "$commit"
@@ -99,14 +100,15 @@ case "${1:-help}" in
     health
     echo; version ;;
   deploy)
-    [[ "${2:-}" == "rugpull" && -n "${3:-}" ]] || { echo "사용법: $0 deploy rugpull <참조>"; exit 2; }
-    commit="$(resolve "$3")"
+    [[ "${2:-}" == "rugpull" && -n "${3:-}" ]] || { echo "사용법: $0 deploy rugpull <참조|original>"; exit 2; }
+    # original 은 전체 서버와 같은 커밋(./lab.sh up 으로 띄운 것)으로 되돌린다.
+    if [[ "$3" == "original" ]]; then commit="$(env_get MINTLAB_COMMIT)"; else commit="$(resolve "$3")"; fi
     build "$commit"
     env_set RUGPULL_REF "$3"; env_set RUGPULL_COMMIT "$commit"
     "${COMPOSE[@]}" up -d rugpull-mcp
     sleep 3
     echo "rugpull-mcp 를 $3 (${commit:0:12}) 로 다시 띄웠습니다."
-    curl -fsS http://127.0.0.1:18012/state; echo ;;
+    curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:18012/state; echo ;;
   version) version ;;
   down) "${COMPOSE[@]}" down ;;
   join)

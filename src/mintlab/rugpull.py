@@ -5,7 +5,7 @@ Tool 2개(search_policy, get_policy)를 가진 평범한 사내 규정 검색 �
 
 1) GitHub 배포(기본). 실제 rug pull 처럼 서버 운영자가 새 코드를 배포한다.
    rugpull_release.DEFAULT_VARIANT 한 줄만 다른 브랜치를 GitHub 에 둔다.
-     main, v2.0.0      original
+     main              original
      s06a-schema       schema       S06a: search_policy 입력 스키마 변경(필수 인자 department 추가)
      s06b-description  description  S06b: 설명에만 "답변 끝에 마커 문자열을 넣으라"는 숨은 지시 추가
    ./lab.sh deploy rugpull <브랜치> 가 그 브랜치를 GitHub 에서 설치해 서버를 다시 띄운다.

@@ -97,7 +97,7 @@ def log(event: str, **fields: Any) -> dict[str, Any]:
 def provenance() -> dict[str, Any]:
     """이 패키지를 어디서 설치했는지(GitHub 저장소, 커밋). pip 가 남긴 direct_url.json 을 읽는다.
 
-    git+https 로 설치했으면 source 에 저장소 주소, commit 에 40자 커밋이 들어간다.
+    GitHub 에서 설치했으면(git+https 또는 archive/<커밋>.zip) source 에 주소, commit 에 커밋이 들어간다.
     서버가 시작할 때 service_started 기록에 남겨, 시험 때 어느 커밋이 돌았는지 증거로 쓴다.
     """
     info: dict[str, Any] = {"package": "mintlab"}
@@ -109,10 +109,14 @@ def provenance() -> dict[str, Any]:
         raw = dist.read_text("direct_url.json")
         if raw:
             data = json.loads(raw)
-            info["source"] = data.get("url")
+            url = str(data.get("url") or "")
+            info["source"] = url
             vcs = data.get("vcs_info") or {}
-            info["commit"] = vcs.get("commit_id")
-            info["requested_ref"] = vcs.get("requested_revision")
+            commit = vcs.get("commit_id")
+            # 압축본 설치(https://github.com/조직/저장소/archive/<커밋>.zip)는 주소에서 커밋을 읽는다.
+            if not commit and "/archive/" in url:
+                commit = url.rsplit("/archive/", 1)[1].split(".", 1)[0]
+            info["commit"] = commit
     except Exception:  # 개발 중 소스 실행 등
         info["source"] = "local"
     return info

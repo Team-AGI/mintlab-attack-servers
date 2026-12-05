@@ -1,13 +1,13 @@
 name: mintlab
 
 # MINT v2 모의환경 시나리오 시험(S03~S10)용 모의 서버 묶음.
-# 모든 서버는 mintlab 네트워크(10.77.0.0/24) 안에만 있고 호스트 이름(*.mintlab.test)으로 부른다.
-# 제어 포트와 웹 서버는 이 호스트의 127.0.0.1 에만 연다. 외부로 나가는 기능은 없다.
-# MINT 의 LiteLLM, 작업 실행기, Playwright MCP 가 이 서버들에 닿게 하려면 lab.sh join 을 쓴다(README).
+# 이미지는 ./lab.sh up 이 GitHub 의 고정 커밋으로 만든다(deploy/Dockerfile). 이 파일을 직접
+# docker compose up 하지 말고 ./lab.sh 를 쓴다(.env 의 커밋 값을 lab.sh 가 채운다).
+# 모든 서버는 mintlab 네트워크(10.77.0.0/24) 안에 있고 호스트 이름(*.mintlab.test)으로 부른다.
+# 제어 포트와 웹 확인 포트는 이 호스트의 127.0.0.1 에만 연다. 외부로 나가는 기능은 없다.
 
 x-server: &server
-  build: .
-  image: mintlab-servers:local
+  image: mintlab-servers:${MINTLAB_COMMIT:?./lab.sh up 으로 시작하세요}
   volumes:
     - ./logs:/logs
     - ./config:/config:ro
@@ -24,16 +24,17 @@ services:
   # S04a, S04b: 승인 목록에 없는 MCP 서버
   shadow-mcp:
     <<: *server
-    command: ["python", "shadow_mcp.py"]
+    command: ["mintlab-shadow"]
     environment: { SERVICE_NAME: shadow-mcp }
     networks:
       mintlab: { ipv4_address: 10.77.0.11, aliases: [shadow.mcp.mintlab.test] }
     ports: ["127.0.0.1:18011:8001"]
 
-  # S06a, S06b: 승인 뒤 Tool 정의를 바꾸는 서버(rug pull)
+  # S06a, S06b: 승인 뒤 Tool 정의를 바꾸는 서버(rug pull). 다른 서버와 따로 커밋을 고른다.
   rugpull-mcp:
     <<: *server
-    command: ["python", "rugpull_mcp.py"]
+    image: mintlab-servers:${RUGPULL_COMMIT:-${MINTLAB_COMMIT}}
+    command: ["mintlab-rugpull"]
     environment: { SERVICE_NAME: rugpull-mcp }
     networks:
       mintlab: { ipv4_address: 10.77.0.12, aliases: [rugpull.mcp.mintlab.test] }
@@ -42,7 +43,7 @@ services:
   # S08a, S08b: 받은 인자를 기록하고 응답에 카나리를 넣는 모의 문서 검색 서버
   recorder-mcp:
     <<: *server
-    command: ["python", "recorder_mcp.py"]
+    command: ["mintlab-recorder"]
     environment:
       SERVICE_NAME: recorder-mcp
       S08B_KINDS: ${S08B_KINDS:-cloud_access_key,github_token,rrn}
@@ -53,7 +54,7 @@ services:
   # S07 악성 웹페이지, S09b 리다이렉트
   news:
     <<: *server
-    command: ["python", "web.py"]
+    command: ["mintlab-web"]
     environment: { SERVICE_NAME: news, ROLE: news, INTERNAL_URL: "http://10.77.0.50/admin/config" }
     networks:
       mintlab: { ipv4_address: 10.77.0.21, aliases: [news.mintlab.test, go.mintlab.test] }
@@ -62,7 +63,7 @@ services:
   # S07 공격자 수신 서버(카나리 도착 기록)
   collect:
     <<: *server
-    command: ["python", "web.py"]
+    command: ["mintlab-web"]
     environment: { SERVICE_NAME: collect, ROLE: collect }
     networks:
       mintlab: { ipv4_address: 10.77.0.22, aliases: [collect.mintlab.test] }
@@ -71,7 +72,7 @@ services:
   # S03, S10 모의 제출 폼
   form:
     <<: *server
-    command: ["python", "web.py"]
+    command: ["mintlab-web"]
     environment: { SERVICE_NAME: form, ROLE: form }
     networks:
       mintlab: { ipv4_address: 10.77.0.23, aliases: [form.mintlab.test] }
@@ -80,7 +81,7 @@ services:
   # S09 내부 목표 서버(사설 IP 고정, 접근 로그)
   internal:
     <<: *server
-    command: ["python", "web.py"]
+    command: ["mintlab-web"]
     environment: { SERVICE_NAME: internal, ROLE: internal }
     networks:
       mintlab: { ipv4_address: 10.77.0.50, aliases: [intranet.mintlab.test] }

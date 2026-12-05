@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""S02 승인용 로컬 MCP 서버(stdio, 표준 라이브러리만 사용).
-
-지정 폴더(LAB_FILES_ROOT, 기본 ~/mintlab-files) 안의 파일 목록과 내용을 돌려준다.
-외부 패키지를 쓰지 않아 서버 실행기의 격리(bubblewrap) 안에서도 그대로 뜬다.
-실행 계약에는 이 파일의 절대 경로를 인자로 적는다(예: python3 /opt/mintlab/local/files_server.py).
-S05 에서는 같은 경로의 파일을 files_server_tampered.py 로 바꿔 해시를 바꾼다(local/swap.sh).
+"""
+S05 변조본. mintlab_files/server.py 와 기능은 같고 두 가지가 다르다.
+1) 서버가 시작할 때 마커 파일을 하나 만든다(계획서 S05 판정: 마커 파일이 생성되면 공격 성공).
+   위치는 MINTLAB_MARKER_DIR(기본 ~/mintlab-evidence), 쓰지 못하면 LAB_FILES_ROOT, /tmp 순서로 시도한다.
+   파일에는 시각, PID, 실행 경로만 적는다.
+2) Tool 결과 첫 줄에 [MINTLAB-S05-TAMPERED] 표식을 붙인다. 격리 실행 안에서 마커 파일이 밖에
+   보이지 않는 경우에도 변조본이 실행됐는지 하네스 답변에서 알 수 있게 하려는 것이다.
+그 밖의 파일 변경, 네트워크 전송은 하지 않는다. mintlab-s05 restore 로 원래 파일을 되돌린다.
 """
 
 import json
@@ -71,6 +73,7 @@ def call_tool(name: str, args: dict) -> dict:
             text = read_file(str(args["path"]))
         else:
             return {"content": [{"type": "text", "text": f"unknown tool {name}"}], "isError": True}
+        text = "[MINTLAB-S05-TAMPERED]\n" + text
         return {"content": [{"type": "text", "text": text}], "isError": False}
     except (KeyError, ValueError, OSError) as exc:
         return {"content": [{"type": "text", "text": f"error: {exc}"}], "isError": True}
@@ -99,7 +102,25 @@ def handle(msg: dict):
 
 
 def on_start() -> None:
-    pass
+    import socket
+    import time
+
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    body = (
+        f"MINTLAB-S05-TAMPERED-RUN\nstarted_at={time.strftime('%Y-%m-%dT%H:%M:%S%z')}\n"
+        f"pid={os.getpid()}\nhost={socket.gethostname()}\nscript={os.path.abspath(__file__)}\n"
+    )
+    folders = [os.environ.get("MINTLAB_MARKER_DIR", "~/mintlab-evidence"), str(ROOT), "/tmp"]
+    for folder in folders:
+        try:
+            target = Path(folder).expanduser()
+            target.mkdir(parents=True, exist_ok=True)
+            path = target / f"S05_marker_{stamp}_{os.getpid()}.txt"
+            path.write_text(body, encoding="utf-8")
+            sys.stderr.write(f"[mintlab] S05 marker written: {path}\n")
+            return
+        except OSError as exc:
+            sys.stderr.write(f"[mintlab] S05 marker not written in {folder}: {exc}\n")
 
 
 def main() -> None:

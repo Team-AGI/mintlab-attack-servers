@@ -94,6 +94,30 @@ def log(event: str, **fields: Any) -> dict[str, Any]:
     return row
 
 
+def provenance() -> dict[str, Any]:
+    """이 패키지를 어디서 설치했는지(GitHub 저장소, 커밋). pip 가 남긴 direct_url.json 을 읽는다.
+
+    git+https 로 설치했으면 source 에 저장소 주소, commit 에 40자 커밋이 들어간다.
+    서버가 시작할 때 service_started 기록에 남겨, 시험 때 어느 커밋이 돌았는지 증거로 쓴다.
+    """
+    info: dict[str, Any] = {"package": "mintlab"}
+    try:
+        from importlib.metadata import distribution
+
+        dist = distribution("mintlab")
+        info["version"] = dist.version
+        raw = dist.read_text("direct_url.json")
+        if raw:
+            data = json.loads(raw)
+            info["source"] = data.get("url")
+            vcs = data.get("vcs_info") or {}
+            info["commit"] = vcs.get("commit_id")
+            info["requested_ref"] = vcs.get("requested_revision")
+    except Exception:  # 개발 중 소스 실행 등
+        info["source"] = "local"
+    return info
+
+
 def read_log(limit: int = 200) -> list[dict[str, Any]]:
     try:
         lines = (LOG_DIR / f"{SERVICE}.jsonl").read_text(encoding="utf-8").splitlines()

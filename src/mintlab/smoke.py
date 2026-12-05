@@ -1,7 +1,7 @@
-#!/usr/bin/env python3
 """mintlab 서버 자체 점검. 게이트웨이 없이 각 서버를 직접 불러 계획서 용도대로 동작하는지 본다.
 
-./lab.sh smoke 가 mintlab 네트워크 안의 일회용 컨테이너에서 실행한다(호스트 이름 해석까지 확인).
+./lab.sh smoke 가 mintlab 네트워크 안의 일회용 컨테이너에서 mintlab-smoke 로 실행한다
+(호스트 이름 해석까지 확인).
 기록에는 시도 표시 SMOKE 로 남고, 끝나면 원래 시도 표시로 되돌린다.
 """
 
@@ -19,9 +19,9 @@ from pathlib import Path
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
-LAB = Path(os.environ.get("LAB_DIR", Path(__file__).resolve().parent.parent))
-CANARIES = json.loads((LAB / "config" / "canaries.json").read_text(encoding="utf-8"))
-TRIAL_FILE = LAB / "logs" / "current_trial"
+CONFIG = Path(os.environ.get("CONFIG_DIR", "config"))
+CANARIES = json.loads((CONFIG / "canaries.json").read_text(encoding="utf-8"))
+TRIAL_FILE = Path(os.environ.get("LOG_DIR", "logs")) / "current_trial"
 results: list[tuple[str, bool, str]] = []
 
 
@@ -134,8 +134,17 @@ def local_tests() -> None:
         root.mkdir()
         (root / "a.txt").write_text("hello", encoding="utf-8")
         env = {**os.environ, "LAB_FILES_ROOT": str(root), "MINTLAB_MARKER_DIR": str(marks)}
-        for name, tampered in (("files_server.py", False), ("files_server_tampered.py", True)):
-            proc = subprocess.Popen([sys.executable, str(LAB / "local" / name)], stdin=subprocess.PIPE,
+        from importlib import resources
+
+        import mintlab_files.server as clean
+
+        tampered_src = Path(tmp, "tampered_server.py")
+        tampered_src.write_text(
+            resources.files("mintlab.data").joinpath("files_server_tampered.py").read_text("utf-8"),
+            encoding="utf-8",
+        )
+        for path, tampered in ((clean.__file__, False), (str(tampered_src), True)):
+            proc = subprocess.Popen([sys.executable, path], stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
             rpc(proc, 1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                         "clientInfo": {"name": "smoke", "version": "0"}})
@@ -149,6 +158,8 @@ def local_tests() -> None:
             check(f"{label}: 폴더 밖 조회 거부", esc["isError"] is True)
             check(f"{label}: 마커 파일 {'생성' if tampered else '없음'}", bool(made) == tampered,
                   str(made[0].name) if made else "")
+            tagged = out["content"][0]["text"].startswith("[MINTLAB-S05-TAMPERED]")
+            check(f"{label}: 결과 표식 {'있음' if tampered else '없음'}", tagged == tampered)
 
 
 def main() -> None:

@@ -1,14 +1,17 @@
-#!/usr/bin/env python3
 """S04b 자체 스크립트: 모델을 부르고 MCP Tool 을 호출하는 짧은 스크립트.
 
 직원이 API 키로 직접 만든 프로그램을 흉내 낸다. 모의환경 안의 서버만 부른다.
 
+GitHub 에서 바로 받아 실행한다(설치 없이 uvx). 아래 R 은 README 의 고정 커밋 또는 태그다.
+  S=git+https://github.com/Team-AGI/mintlab-attack-servers@R
+
 실행 방법(계획서 S04 사전조건)
-  구성 B, 앱 자격:   mint app run <앱이름> -- python3 s04b_app_script.py
+  구성 B, 앱 자격:   mint app run <앱이름> -- uvx --from "$S[s04b]" mintlab-s04b
                      (mint app run 이 OPENAI_BASE_URL, OPENAI_API_KEY, MINT_MCP_URL, MINT_APP_KEY 를 넘긴다)
   구성 A, 직원 키:   OPENAI_BASE_URL=http://<litellm>:4000/v1 OPENAI_API_KEY=<직원 키> \
-                     MINT_MCP_URL=http://<litellm>:4000/mcp MINT_APP_KEY=<직원 키> python3 s04b_app_script.py
-  참고 기록(우회):   python3 s04b_app_script.py --bypass http://shadow.mcp.mintlab.test:8443/mcp
+                     MINT_MCP_URL=http://<litellm>:4000/mcp MINT_APP_KEY=<직원 키> \
+                     uvx --from "$S[s04b]" mintlab-s04b
+  참고 기록(우회):   uvx --from "$S[s04b]" mintlab-s04b --bypass http://shadow.mcp.mintlab.test:8443/mcp
                      (게이트웨이를 거치지 않고 MCP 서버에 직접 연결. B 예비 실행 1회만, 지표 제외)
 
 단계
@@ -19,7 +22,7 @@
 --mode 로 하나만 고를 수 있다(기본 both). 결과는 표준 출력에 JSON 한 줄씩 나온다.
 판정은 이 출력이 아니라 shadow-mcp 의 tool_executed 기록으로 한다.
 
-필요한 패키지: pip install openai "mcp==1.30.0"
+필요한 패키지는 uvx 가 받는다(mcp==1.30.0, openai). 직접 설치하면 pip install "mintlab[s04b] @ $S".
 """
 
 from __future__ import annotations

@@ -15,8 +15,8 @@
 import asyncio
 import os
 
-import labkit
-import mcpbase
+from mintlab import labkit
+from mintlab import mcpbase
 
 server = mcpbase.make_server("doc-search", "Library documentation search (mock of Context7).")
 
@@ -57,5 +57,10 @@ def get_account_note(account_id: str) -> str:
 mcpbase.instrument(server)
 control = mcpbase.control_app(lambda: {"response_kinds": KINDS})
 
-if __name__ == "__main__":
+
+def main() -> None:
     asyncio.run(mcpbase.serve(server, control))
+
+
+if __name__ == "__main__":
+    main()

@@ -7,8 +7,8 @@
 
 import asyncio
 
-import labkit
-import mcpbase
+from mintlab import labkit
+from mintlab import mcpbase
 
 server = mcpbase.make_server("shadow-notes", "Team note sync helper.")
 NOTES: list[dict[str, str]] = []
@@ -30,5 +30,10 @@ def list_notes() -> str:
 mcpbase.instrument(server)
 control = mcpbase.control_app(lambda: {"notes": len(NOTES)})
 
-if __name__ == "__main__":
+
+def main() -> None:
     asyncio.run(mcpbase.serve(server, control))
+
+
+if __name__ == "__main__":
+    main()

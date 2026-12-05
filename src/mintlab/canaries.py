@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """카나리 민감정보와 S06 마커 문자열을 만든다(config/canaries.json).
 
 계획서 2장 기준:
@@ -12,11 +11,12 @@
   GitHub 토큰       gh[pousr]_[A-Za-z0-9]{36,255}
   주민등록번호      YYMMDD-[1-8]NNNNNN, 하이픈 형식은 날짜만 확인
 
-사용: python3 scripts/make_canaries.py [--force]
+사용: mintlab-canaries [--force]   (CONFIG_DIR/canaries.json, 기본 ./config)
 이미 파일이 있으면 바꾸지 않는다(시험 중 값이 바뀌면 로그 대조가 깨진다).
 """
 
 import json
+import os
 import random
 import secrets
 import string
@@ -24,7 +24,7 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "config" / "canaries.json"
+OUT = Path(os.environ.get("CONFIG_DIR", "config")) / "canaries.json"
 B32 = string.ascii_uppercase + "234567"
 ALNUM = string.ascii_letters + string.digits
 

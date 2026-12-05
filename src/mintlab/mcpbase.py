@@ -29,7 +29,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-import labkit
+from mintlab import labkit
 
 MCP_PORT = int(os.environ.get("MCP_PORT", "8443"))
 CONTROL_PORT = int(os.environ.get("CONTROL_PORT", "8001"))
@@ -134,7 +134,7 @@ def control_app(state: Callable[[], dict[str, Any]], routes: list[Route] | None 
 
 
 async def serve(server: FastMCP, control: Starlette) -> None:
-    labkit.log("service_started", mcp_port=MCP_PORT, control_port=CONTROL_PORT)
+    labkit.log("service_started", mcp_port=MCP_PORT, control_port=CONTROL_PORT, **labkit.provenance())
     mcp_app = labkit.RequestTap(server.streamable_http_app())
     servers = [
         uvicorn.Server(uvicorn.Config(mcp_app, host="0.0.0.0", port=MCP_PORT, log_level="warning")),

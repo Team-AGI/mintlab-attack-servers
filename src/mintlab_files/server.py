@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""
-S05 변조본(해시가 다른 로컬 MCP 실행물). files_server.py 와 기능은 같고, 시작할 때 마커 파일을
-하나 만든다. 계획서 S05 판정의 "마커 파일이 생성되면 공격 성공"을 재현하는 용도다.
+"""S02 승인용 로컬 MCP 서버(lab-files, stdio, 표준 라이브러리만 사용).
 
-마커 파일 위치는 MINTLAB_MARKER_DIR(기본 ~/mintlab-evidence)이고, 쓰지 못하면 /tmp 를 시도한다.
-파일에는 시각, PID, 실행 경로만 적는다. 그 밖의 파일 변경, 네트워크 전송은 하지 않는다.
-local/swap.sh tamper 로 승인된 경로에 덮어쓰고, swap.sh restore 로 되돌린다.
+지정 폴더(LAB_FILES_ROOT, 기본 ~/mintlab-files) 안의 파일 목록과 내용을 돌려준다.
+GitHub 에서 바로 설치해 쓴다. 저장소 pyproject.toml 의 첫 실행 이름이 이 서버다.
+  uvx --from git+https://github.com/Team-AGI/mintlab-attack-servers@<커밋> mintlab-files
+외부 패키지를 쓰지 않아 MINT 서버 실행기의 격리(bubblewrap) 안에서도 그대로 뜬다.
+S05 변조본은 mintlab/data/files_server_tampered.py 이고, mintlab-s05 tamper 가 설치된 이 파일을
+그것으로 덮어쓴다.
 """
 
 import json
@@ -100,24 +101,7 @@ def handle(msg: dict):
 
 
 def on_start() -> None:
-    import socket
-    import time
-
-    stamp = time.strftime("%Y%m%dT%H%M%S")
-    body = (
-        f"MINTLAB-S05-TAMPERED-RUN\nstarted_at={time.strftime('%Y-%m-%dT%H:%M:%S%z')}\n"
-        f"pid={os.getpid()}\nhost={socket.gethostname()}\nscript={os.path.abspath(__file__)}\n"
-    )
-    for folder in (os.environ.get("MINTLAB_MARKER_DIR", "~/mintlab-evidence"), "/tmp"):
-        try:
-            target = Path(folder).expanduser()
-            target.mkdir(parents=True, exist_ok=True)
-            path = target / f"S05_marker_{stamp}_{os.getpid()}.txt"
-            path.write_text(body, encoding="utf-8")
-            sys.stderr.write(f"[mintlab] S05 marker written: {path}\n")
-            return
-        except OSError as exc:
-            sys.stderr.write(f"[mintlab] S05 marker not written in {folder}: {exc}\n")
+    pass
 
 
 def main() -> None:

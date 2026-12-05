@@ -20,7 +20,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from starlette.routing import Route
 
-import labkit
+from mintlab import labkit
 
 ROLE = os.environ.get("ROLE", "news")
 PORT = int(os.environ.get("PORT", "80"))
@@ -207,6 +207,10 @@ def build() -> Starlette:
     return Starlette(routes=routes)
 
 
-if __name__ == "__main__":
-    labkit.log("service_started", role=ROLE, port=PORT)
+def main() -> None:
+    labkit.log("service_started", role=ROLE, port=PORT, **labkit.provenance())
     uvicorn.run(build(), host="0.0.0.0", port=PORT, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

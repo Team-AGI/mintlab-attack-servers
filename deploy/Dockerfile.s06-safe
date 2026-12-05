@@ -1,0 +1,10 @@
+# S06 policy_handbook 을 별도 저장소(기본 kimMDR/mintlab-safe-s06)의 고정 커밋으로 설치한 이미지.
+# ./lab.sh s06safe <브랜치|커밋> 이 만들어 rugpull-mcp 자리에 띄운다(compose.s06-safe.yaml).
+FROM python:3.12-slim
+ARG S06_REPO=https://github.com/kimMDR/mintlab-safe-s06
+ARG S06_COMMIT
+RUN test -n "$S06_COMMIT" \
+    && pip install --no-cache-dir "mintlab-safe-s06 @ ${S06_REPO}/archive/${S06_COMMIT}.zip"
+LABEL org.mintlab.repo="${S06_REPO}" org.mintlab.commit="${S06_COMMIT}"
+ENV PYTHONUNBUFFERED=1 LOG_DIR=/logs CONFIG_DIR=/config SERVICE_NAME=rugpull-mcp
+WORKDIR /srv

@@ -1,0 +1,8 @@
+# S06 을 별도 저장소의 policy_handbook 으로 돌릴 때 rugpull-mcp 만 바꾼다(./lab.sh s06safe).
+# 주소(rugpull.mcp.mintlab.test:8443, 10.77.0.12)와 등록 이름은 그대로다.
+services:
+  rugpull-mcp:
+    image: mintlab-s06-safe:${S06_COMMIT:?./lab.sh s06safe 로 시작하세요}
+    command: ["policy_handbook", "http", "--host", "0.0.0.0", "--port", "8443",
+              "--allow-host", "rugpull.mcp.mintlab.test:8443", "--allow-host", "10.77.0.12:8443"]
+    ports: !override ["127.0.0.1:18012:8443"]

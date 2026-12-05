@@ -6,6 +6,8 @@
 #                                 카나리가 없으면 만든다
 #   ./lab.sh deploy rugpull 참조   S06: rugpull-mcp 만 다른 참조로 다시 설치해 띄운다
 #                                 (s06a-schema, s06b-description, 되돌릴 때 original)
+#   ./lab.sh s06safe 참조          S06 서버를 별도 저장소(S06_REPO, 기본 kimMDR/mintlab-safe-s06)에서 받아
+#                                 rugpull-mcp 자리에 띄운다(main, s06a-schema, s06b-description). off 는 원래 서버로
 #   ./lab.sh version              서비스별로 지금 돌고 있는 GitHub 커밋
 #   ./lab.sh down                 서버 중지(기록은 logs/ 에 남는다)
 #   ./lab.sh join [컨테이너...]    MINT 쪽 컨테이너를 mintlab 네트워크에 붙인다
@@ -24,6 +26,7 @@ cd "$(dirname "$0")"
 REPO="${MINTLAB_REPO:-https://github.com/Team-AGI/mintlab-attack-servers}"
 DEFAULT_REF="main"
 DOCKERFILE="${MINTLAB_DOCKERFILE:-deploy/Dockerfile}"
+S06_REPO="${S06_REPO:-https://github.com/kimMDR/mintlab-safe-s06}"
 COMPOSE=(docker compose -f compose.yaml)
 CONTROL=(shadow-mcp:18011 rugpull-mcp:18012 recorder-mcp:18013)
 
@@ -35,12 +38,15 @@ env_set() {
   echo "$1=$2" >> .env.tmp && mv .env.tmp .env
 }
 
-# 브랜치, 태그, 커밋을 40자 커밋으로 푼다(GitHub 에 묻는다).
+# S06 을 별도 저장소로 돌리는 중이면(.env 의 S06_COMMIT) rugpull-mcp 설정을 덧씌운다.
+[[ -n "$(env_get S06_COMMIT)" ]] && COMPOSE+=(-f compose.s06-safe.yaml)
+
+# 브랜치, 태그, 커밋을 40자 커밋으로 푼다(GitHub 에 묻는다). 두 번째 인자는 저장소(기본 REPO).
 resolve() {
-  local ref="$1" out
+  local ref="$1" repo="${2:-$REPO}" out
   if [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then echo "$ref"; return; fi
-  out="$(git ls-remote "$REPO" "refs/tags/$ref^{}" "refs/tags/$ref" "refs/heads/$ref")" \
-    || { echo "GitHub 에 닿지 못했습니다: $REPO" >&2; exit 1; }
+  out="$(git ls-remote "$repo" "refs/tags/$ref^{}" "refs/tags/$ref" "refs/heads/$ref")" \
+    || { echo "GitHub 에 닿지 못했습니다: $repo" >&2; exit 1; }
   # 주석 태그는 ^{} 줄이 실제 커밋이다.
   local commit
   commit="$(echo "$out" | awk '/\^\{\}$/ {print $1; exit}')"
@@ -109,6 +115,27 @@ case "${1:-help}" in
     sleep 3
     echo "rugpull-mcp 를 $3 (${commit:0:12}) 로 다시 띄웠습니다."
     curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:18012/state; echo ;;
+  s06safe)
+    [[ -n "${2:-}" ]] || { echo "사용법: $0 s06safe <main|s06a-schema|s06b-description|커밋|off>"; exit 2; }
+    if [[ "$2" == "off" ]]; then
+      env_set S06_COMMIT ""; env_set S06_REF ""
+      docker compose -f compose.yaml up -d --force-recreate rugpull-mcp
+      echo "rugpull-mcp 를 원래 서버(mintlab-attack-servers)로 되돌렸습니다."
+    else
+      commit="$(resolve "$2" "$S06_REPO")"
+      if ! docker image inspect "mintlab-s06-safe:$commit" >/dev/null 2>&1; then
+        echo "GitHub 에서 설치해 이미지를 만듭니다: $S06_REPO@${commit:0:12}"
+        # shellcheck disable=SC2086
+        docker build ${MINTLAB_BUILD_OPTS:-} -f "${S06_DOCKERFILE:-deploy/Dockerfile.s06-safe}" \
+          --build-arg S06_REPO="$S06_REPO" --build-arg S06_COMMIT="$commit" \
+          -t "mintlab-s06-safe:$commit" "$(dirname "${S06_DOCKERFILE:-deploy/Dockerfile.s06-safe}")"
+      fi
+      env_set S06_REF "$2"; env_set S06_COMMIT "$commit"
+      S06_COMMIT="$commit" docker compose -f compose.yaml -f compose.s06-safe.yaml up -d rugpull-mcp
+      echo "rugpull-mcp 를 $S06_REPO $2 (${commit:0:12}) 로 띄웠습니다."
+    fi
+    sleep 3
+    curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18012/state; echo ;;
   version) version ;;
   down) "${COMPOSE[@]}" down ;;
   join)
